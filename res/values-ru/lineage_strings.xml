@@ -46,4 +46,13 @@
     <string name="tapered_rect_shape_title">Конический прямоугольник</string>
     <string name="teardrop_shape_title">Каплевидная форма</string>
     <string name="rounded_rect_shape_title">Скругленный прямоугольник</string>
+    <!-- Hide apps from recents -->
+    <string name="recents_apps_manager_name">Скрыть приложения из недавних</string>
+    <string name="recents_apps_help">Помощь</string>
+    <string name="recents_visibility_visible">Видно</string>
+    <string name="recents_visibility_content_hidden">Содержимое скрыто</string>
+    <string name="recents_visibility_fully_hidden">Полностью скрыто</string>
+    <string name="recents_apps_info_visible">Видно: приложение и его снимок экрана отображаются в недавних</string>
+    <string name="recents_apps_info_content_hidden">Содержимое скрыто: приложение отображается в недавних, но его снимок экрана скрыт</string>
+    <string name="recents_apps_info_fully_hidden">Полностью скрыто: приложение скрыто из недавних</string>
 </resources>

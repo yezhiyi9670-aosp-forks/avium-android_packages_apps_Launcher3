@@ -46,4 +46,13 @@
     <string name="tapered_rect_shape_title">Retângulo cônico</string>
     <string name="teardrop_shape_title">Lágrima</string>
     <string name="rounded_rect_shape_title">Retângulo arredondado</string>
+    <!-- Hide apps from recents -->
+    <string name="recents_apps_manager_name">Ocultar apps dos recentes</string>
+    <string name="recents_apps_help">Ajuda</string>
+    <string name="recents_visibility_visible">Visível</string>
+    <string name="recents_visibility_content_hidden">Conteúdo oculto</string>
+    <string name="recents_visibility_fully_hidden">Totalmente oculto</string>
+    <string name="recents_apps_info_visible">Visível: o app e sua captura de tela aparecem nos recentes</string>
+    <string name="recents_apps_info_content_hidden">Conteúdo oculto: o app aparece nos recentes, mas sua captura de tela é ocultada</string>
+    <string name="recents_apps_info_fully_hidden">Totalmente oculto: o app é ocultado dos recentes</string>
 </resources>
