@@ -1057,8 +1057,10 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private int getTargetRank(DragObject d, float[] recycle) {
         recycle = d.getVisualCenter(recycle);
+        // The drag coordinates are relative to the Folder, but the content starts below the
+        // folder title, so offset the Y coordinate by the content area top (padding + title).
         return mContent.findNearestArea(
-                (int) recycle[0] - getPaddingLeft(), (int) recycle[1] - getPaddingTop());
+                (int) recycle[0] - getPaddingLeft(), (int) recycle[1] - getContentAreaTop());
     }
 
     @Override
