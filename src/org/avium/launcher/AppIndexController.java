@@ -86,7 +86,7 @@ public class AppIndexController {
         }
     }
 
-    public void start(boolean isLeftEdge) {
+    public void start(boolean isLeftEdge, float initialY) {
         if (mIsShowing) return;
         mIsShowing = true;
         mIsLeftEdge = isLeftEdge;
@@ -105,9 +105,29 @@ public class AppIndexController {
         mOverlay.requestLayout();
         mOverlay.invalidate();
 
+        // The overlay has just been added. Lay it out synchronously so the initial selection can
+        // be resolved from the Y position under the finger (it used to always be "A").
+        layoutOverlayNow();
+        int initialLetter = mOverlay.getLetterIndexAtY(initialY);
+        if (initialLetter >= 0 && initialLetter < mLetters.size()) {
+            mSelectedLetterIndex = initialLetter;
+        }
+
         mOverlayAnimator.animate(mOverlay, true, isLeftEdge, null);
         mWorkspaceAnimator.animate(true, null);
         updateLetterApps();
+    }
+
+    private void layoutOverlayNow() {
+        if (mOverlay == null) return;
+        View dragLayer = mLauncher.getDragLayer();
+        int width = dragLayer.getWidth();
+        int height = dragLayer.getHeight();
+        if (width <= 0 || height <= 0) return;
+        mOverlay.measure(
+                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        mOverlay.layout(0, 0, width, height);
     }
 
     private void createOverlay() {

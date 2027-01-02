@@ -70,7 +70,7 @@ import android.util.Log;
  */
 public class DragLayer extends BaseDragLayer<Launcher> implements LauncherOverlayCallbacks {
 
-    private static final int EDGE_GESTURE_WIDTH_DP = 20;
+    private static final int EDGE_GESTURE_WIDTH_DP = 24;
 
     public static final int ALPHA_INDEX_OVERLAY = 0;
 

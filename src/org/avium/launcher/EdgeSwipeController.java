@@ -29,7 +29,7 @@ import java.util.List;
 
 public class EdgeSwipeController implements TouchController {
 
-    private static final int EDGE_WIDTH_DP = 20;
+    private static final int EDGE_WIDTH_DP = 24;
     private static final float MIN_VERTICAL_MOVE_DP = 4;
     private static final float MAX_HORIZONTAL_MOVE_DP = 20;
     private static final float VERTICAL_EXCLUSION_DP = 80;
@@ -121,15 +121,24 @@ public class EdgeSwipeController implements TouchController {
             if (!mHasMoved) {
                 float dy = Math.abs(ev.getY() - mStartY);
                 float dx = Math.abs(ev.getX() - mStartX);
-                
-                if (dy > mMinVerticalMove && dx < mMaxHorizontalMove) {
+
+                // Trigger on a vertical movement near the edge. A fast inward swipe can exceed
+                // mMaxHorizontalMove in a single frame before dy grows, so also accept a movement
+                // that is clearly vertical-dominant. Only a horizontally-dominant movement is
+                // treated as "not an edge swipe".
+                boolean verticalEnough = dy > mMinVerticalMove
+                        && (dx < mMaxHorizontalMove || dy >= dx);
+                if (verticalEnough) {
                     mHasMoved = true;
                     mIsActive = true;
                     mIntercepting = true;
-                    boolean isLeftEdge = ev.getX() < mEdgeWidth;
-                    mAppIndexController.start(isLeftEdge);
+                    // Use the side the gesture STARTED on. The finger has already moved inward by
+                    // the time the gesture is recognized, so checking the current x can flip the
+                    // panel to the wrong side.
+                    boolean isLeftEdge = mStartX < (mLauncher.getDragLayer().getWidth() / 2f);
+                    mAppIndexController.start(isLeftEdge, ev.getY());
                     return true;
-                } else if (dx > mMaxHorizontalMove) {
+                } else if (dx > mMaxHorizontalMove && dx > dy) {
                     mIsInEdgeArea = false;
                     return false;
                 }

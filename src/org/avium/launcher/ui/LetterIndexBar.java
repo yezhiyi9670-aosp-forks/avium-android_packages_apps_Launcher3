@@ -82,9 +82,16 @@ public class LetterIndexBar extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         float density = getResources().getDisplayMetrics().density;
         mItemHeight = LETTER_TEXT_SIZE_DP * density * 1.2f;
+        // Wrap the letters instead of taking the whole parent height. This keeps getHeight()
+        // meaningful before/after layout and lets the bar be centered by its layout gravity.
+        float totalHeight = mLetters.size() * mItemHeight
+                + Math.max(0, mLetters.size() - 1) * mSpacing;
+        int width = getDefaultSize(getSuggestedMinimumWidth(), widthMeasureSpec);
+        int height = resolveSize((int) Math.ceil(totalHeight)
+                + getPaddingTop() + getPaddingBottom(), heightMeasureSpec);
+        setMeasuredDimension(width, height);
     }
 
     @Override

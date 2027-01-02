@@ -34,7 +34,7 @@ import java.util.List;
 public class AppGridView extends View {
 
     private static final int APPS_PER_ROW = 4;
-    private static final float ITEM_HEIGHT_DP = 58f;
+    private static final float ITEM_HEIGHT_DP = 76f;
     private static final float ICON_CORNER_RADIUS_DP = 12f;
     private static final float TOUCH_HORIZONTAL_PADDING_DP = 8f;
     private static final float TOUCH_VERTICAL_PADDING_DP = 14f;
