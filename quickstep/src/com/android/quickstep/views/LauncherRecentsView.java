@@ -168,6 +168,14 @@ public class LauncherRecentsView extends RecentsView<QuickstepLauncher, Launcher
         }
 
         if (!finalState.isRecentsViewVisible) {
+            // A recents animation can still be attached when the launcher leaves Overview (for
+            // example a second swipe-up interrupts the settle to Overview and takes the home
+            // path). reset() drops the controller reference without finishing it when the live
+            // tile is no longer drawn, which leaves the app window leash on screen. Finish it
+            // first when the launcher is the surface that remains visible.
+            if (finalState != LauncherState.BACKGROUND_APP) {
+                finishRecentsAnimation(/* toHome= */ true, null);
+            }
             // Clean-up logic that occurs when recents is no longer in use/visible.
             reset();
         }

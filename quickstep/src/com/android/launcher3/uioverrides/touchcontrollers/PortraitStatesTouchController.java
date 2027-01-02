@@ -62,8 +62,14 @@ public class PortraitStatesTouchController extends AbstractStateChangeTouchContr
         boolean interceptAnywhere = mLauncher.isInState(NORMAL);
         if (mCurrentAnimation != null) {
             AllAppsTransitionController allAppsController = mLauncher.getAllAppsController();
-            if (ev.getY() >= allAppsController.getShiftRange() * allAppsController.getProgress()
-                    || interceptAnywhere) {
+            float allAppsProgress = allAppsController.getProgress();
+            // The opening animation is also used (played backwards) to close the sheet while the
+            // state already reports ALL_APPS. In that case the sheet is mostly dismissed and the
+            // workspace is the surface under the finger, so a new gesture from anywhere must be
+            // able to catch the animation; otherwise it falls through to the workspace listeners.
+            boolean allAppsMostlyDismissed = mLauncher.isInState(ALL_APPS) && allAppsProgress > 0.5f;
+            if (ev.getY() >= allAppsController.getShiftRange() * allAppsProgress
+                    || interceptAnywhere || allAppsMostlyDismissed) {
                 // If we are already animating from a previous state, we can intercept as long as
                 // the touch is below the current all apps progress (to allow for double swipe).
                 return true;

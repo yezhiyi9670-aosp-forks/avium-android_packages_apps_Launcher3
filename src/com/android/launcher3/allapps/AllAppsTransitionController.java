@@ -391,12 +391,13 @@ public class AllAppsTransitionController
         Interpolator verticalProgressInterpolator = config.getInterpolator(ANIM_VERTICAL_PROGRESS,
                 config.isUserControlled() ? LINEAR : DECELERATE_1_7);
         Animator anim = createSpringAnimation(mProgress, targetProgress);
-        anim.addListener(new AnimatorListenerAdapter() {
-            @Override
-            public void onAnimationCancel(Animator animation) {
-                setProgress(targetProgress);
-            }
-        });
+        // Do not snap the progress to this animation's target when the animation is cancelled.
+        // The animation can be played backwards (e.g. the opening animation used to close the
+        // sheet when a downward fling interrupts it), in which case targetProgress is the
+        // *opposite* end of the transition from where the sheet visually is. Snapping there made
+        // the sheet jump across the screen whenever a new transition interrupted it; leaving the
+        // property where it currently is makes the interrupting transition start from the
+        // currently visible position.
         anim.setInterpolator(verticalProgressInterpolator);
         builder.add(anim);
 

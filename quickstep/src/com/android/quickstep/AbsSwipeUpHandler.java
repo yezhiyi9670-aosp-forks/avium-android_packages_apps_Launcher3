@@ -2371,8 +2371,37 @@ public abstract class AbsSwipeUpHandler<
             // Continued quick switch.
             cancelCurrentAnimation();
         } else {
+            // If the gesture is being interrupted while it is still animating to the launcher
+            // (e.g. a second swipe-up right when the transition to Overview completes), the next
+            // gesture is handled by the launcher's own input consumer and will not continue this
+            // recents animation. Release the app window here; otherwise its leash stays visible
+            // over the launcher until some later gesture or launch force-finishes it, and that
+            // later transition then starts from the wrong (recents) state.
+            if (mGestureState.isRecentsAnimationRunning()
+                    && mGestureState.getEndTarget() != null
+                    && mGestureState.getEndTarget().isLauncher) {
+                finishRecentsAnimationBeforeSwitch();
+            }
             mStateCallback.setStateOnUiThread(STATE_FINISH_WITH_NO_END);
             reset();
+        }
+    }
+
+    /**
+     * Finishes the running recents animation to the launcher when the gesture is superseded by a
+     * launcher-owned gesture. This switches the running task view to its snapshot first and then
+     * releases the app window leash.
+     */
+    private void finishRecentsAnimationBeforeSwitch() {
+        if (mRecentsView != null && mRecentsView.getRecentsAnimationController() != null) {
+            mRecentsView.switchToScreenshot(
+                    () -> mRecentsView.finishRecentsAnimation(/* toHome= */ true, null));
+        } else if (mRecentsAnimationController != null) {
+            mRecentsAnimationController.finish(
+                    /* toHome= */ true,
+                    /* onFinishComplete= */ null,
+                    /* reason= */ new ActiveGestureLog.CompoundString(
+                            "AbsSwipeUpHandler.onConsumerAboutToBeSwitched"));
         }
     }
 
