@@ -42,7 +42,6 @@ import com.android.launcher3.R;
 import com.android.launcher3.Utilities;
 import com.android.launcher3.statemanager.StateManager;
 import com.android.launcher3.uioverrides.QuickstepLauncher;
-import com.android.launcher3.util.MultiPropertyFactory;
 import com.android.launcher3.util.MultiPropertyFactory.MultiProperty;
 import com.android.systemui.shared.system.BlurUtils;
 
@@ -56,34 +55,19 @@ public class BaseDepthController {
     public static final float DEPTH_60_PERCENT = 0.6f;
     public static final float DEPTH_70_PERCENT = 0.7f;
 
-    private static final FloatProperty<BaseDepthController> DEPTH =
-            new FloatProperty<BaseDepthController>("depth") {
-                @Override
-                public void setValue(BaseDepthController depthController, float depth) {
-                    depthController.setDepth(depth);
-                }
-
-                @Override
-                public Float get(BaseDepthController depthController) {
-                    return depthController.mDepth;
-                }
-            };
-
-    private static final int DEPTH_INDEX_STATE_TRANSITION = 0;
-    private static final int DEPTH_INDEX_WIDGET = 1;
-    private static final int DEPTH_INDEX_FOLDER = 2;
-    private static final int DEPTH_INDEX_COUNT = 3;
-
     // b/291401432
     private static final String TAG = "BaseDepthController";
 
     protected final QuickstepLauncher mLauncher;
+    private final LauncherBlurArbiter mBlurArbiter;
     /** Property to set the depth for state transition. */
     public final MultiProperty stateDepth;
     /** Property to set the depth for widget picker. */
     public final MultiProperty widgetDepth;
     //Ext add
     public final MultiProperty folderDepth;
+    /** Property to set the depth for the edge-swipe quick launch overlay. */
+    public final MultiProperty overlayDepth;
 
     /**
      * Blur radius when completely zoomed out, in pixels.
@@ -91,13 +75,6 @@ public class BaseDepthController {
     protected final int mMaxBlurRadius;
     protected final WallpaperManager mWallpaperManager;
     protected boolean mCrossWindowBlursEnabled;
-
-    /**
-     * Ratio from 0 to 1, where 0 is fully zoomed out, and 1 is zoomed in.
-     *
-     * @see android.service.wallpaper.WallpaperService.Engine#onZoomChanged(float)
-     */
-    private float mDepth;
 
     protected SurfaceControl mBaseSurface;
     protected SurfaceControl mBaseSurfaceOverride;
@@ -109,9 +86,6 @@ public class BaseDepthController {
     // Hints that there is potentially content behind Launcher and that we shouldn't optimize by
     // marking the launcher surface as opaque.  Only used in certain Launcher states.
     private boolean mHasContentBehindLauncher;
-
-    /** Pause blur but allow transparent, can be used when launch something behind the Launcher. */
-    protected boolean mPauseBlurs;
 
     /**
      * Last blur value, in pixels, that was applied.
@@ -142,11 +116,14 @@ public class BaseDepthController {
         }
         mWallpaperManager = activity.getSystemService(WallpaperManager.class);
 
-        MultiPropertyFactory<BaseDepthController> depthProperty =
-                new MultiPropertyFactory<>(this, DEPTH, DEPTH_INDEX_COUNT, Float::max);
-        stateDepth = depthProperty.get(DEPTH_INDEX_STATE_TRANSITION);
-        widgetDepth = depthProperty.get(DEPTH_INDEX_WIDGET);
-        folderDepth = depthProperty.get(DEPTH_INDEX_FOLDER);
+        // All depth sources are owned by the blur arbiter. This controller is the only consumer
+        // of the arbitrated value for the wallpaper channel.
+        mBlurArbiter = activity.getBlurArbiter();
+        stateDepth = mBlurArbiter.getDepthProperty(LauncherBlurArbiter.DEPTH_STATE);
+        widgetDepth = mBlurArbiter.getDepthProperty(LauncherBlurArbiter.DEPTH_WIDGET);
+        folderDepth = mBlurArbiter.getDepthProperty(LauncherBlurArbiter.DEPTH_FOLDER);
+        overlayDepth = mBlurArbiter.getDepthProperty(LauncherBlurArbiter.DEPTH_OVERLAY);
+        mBlurArbiter.setListener(this::applyDepthAndBlur);
         mEarlyWakeupInfo.token = new Binder();
         mEarlyWakeupInfo.trace = BaseDepthController.class.getName();
     }
@@ -181,12 +158,15 @@ public class BaseDepthController {
         mHasContentBehindLauncher = hasContentBehindLauncher;
     }
 
-    public void pauseBlursOnWindows(boolean pause) {
-        if (mPauseBlurs == pause) {
-            return;
-        }
-        mPauseBlurs = pause;
-        applyDepthAndBlur();
+    /**
+     * Pauses/resumes the window blur on behalf of {@code owner}.
+     *
+     * <p>Each owner is tracked separately by the arbiter, so a release from one mechanism cannot
+     * undo another mechanism's pause, and an owner that forgot to release can no longer leave the
+     * launcher blurred/unblurred forever because other owners' requests are still honored.
+     */
+    public void pauseBlursOnWindows(Object owner, boolean pause) {
+        mBlurArbiter.setBlursPaused(owner, pause);
     }
 
     protected void onInvalidSurface() { }
@@ -204,7 +184,8 @@ public class BaseDepthController {
      */
     private void applyDepthAndBlur(@Nullable SurfaceTransaction surfaceTransaction,
             boolean applyImmediately, boolean skipSimilarBlur) {
-        float depth = mDepth;
+        float depth = mBlurArbiter.getDepth();
+        float blurDepth = mBlurArbiter.getBlurDepth();
         IBinder windowToken = mLauncher.getRootView().getWindowToken();
         if (windowToken != null) {
             mWallpaperManager.setWallpaperZoomOut(windowToken, depth);
@@ -234,16 +215,17 @@ public class BaseDepthController {
         }
         mWaitingOnSurfaceValidity = false;
         boolean hasOpaqueBg = mLauncher.getScrimView().isFullyOpaque();
-        boolean isSurfaceOpaque = !mHasContentBehindLauncher && hasOpaqueBg && !mPauseBlurs;
+        boolean isSurfaceOpaque = !mHasContentBehindLauncher && hasOpaqueBg
+                && !mBlurArbiter.isBlursPaused();
 
-        float blurAmount = mapDepthToBlur(depth);
+        float blurAmount = mapDepthToBlur(blurDepth);
         SurfaceControl blurSurface =
                 enableOverviewBackgroundWallpaperBlur() && mBlurSurface != null ? mBlurSurface
                         : mBaseSurface;
 
         int previousBlur = mCurrentBlur;
-        int newBlur = mCrossWindowBlursEnabled && !hasOpaqueBg && !mPauseBlurs ? (int) (blurAmount
-                * mMaxBlurRadius) : 0;
+        int newBlur = mCrossWindowBlursEnabled && !hasOpaqueBg
+                ? (int) (blurAmount * mMaxBlurRadius) : 0;
         int delta = Math.abs(newBlur - previousBlur);
         if (skipSimilarBlur && delta < Utilities.dpToPx(1) && newBlur != 0 && previousBlur != 0
                 && blurAmount != 1f) {
@@ -348,36 +330,15 @@ public class BaseDepthController {
                 + " currentStableState: " + stateManager.getCurrentStableState()
                 + " mCurrentBlur: " + mCurrentBlur
                 + " contentBlur: " + contentBlur);
-        mLauncher.getBlurArbiter().setSourceBlur(
-                LauncherBlurArbiter.SOURCE_STATE, contentBlur);
+        mBlurArbiter.setSourceContentBlur(
+                LauncherBlurArbiter.CONTENT_STATE, contentBlur);
         return shouldBlurWorkspace;
     }
 
     private void clearWorkspaceDepthTargets() {
         // Route through the arbiter, which is the single writer of the content blur effect. It
         // must know the effect is gone, otherwise it will skip re-applying an unchanged blur.
-        mLauncher.getBlurArbiter().clear();
-    }
-
-    private void setDepth(float depth) {
-        depth = Utilities.boundToRange(depth, 0, 1);
-        // Depth of the Launcher state we are in or transitioning to.
-        float targetStateDepth = mLauncher.getStateManager().getState().getDepth(mLauncher);
-
-        float depthF;
-        if (depth == targetStateDepth) {
-            // Always apply the target state depth.
-            depthF = depth;
-        } else {
-            // Round out the depth to dedupe frequent, non-perceptable updates
-            int depthI = (int) (depth * 256);
-            depthF = depthI / 256f;
-        }
-        if (Float.compare(mDepth, depthF) == 0) {
-            return;
-        }
-        mDepth = depthF;
-        applyDepthAndBlur();
+        mBlurArbiter.clear();
     }
 
     /**

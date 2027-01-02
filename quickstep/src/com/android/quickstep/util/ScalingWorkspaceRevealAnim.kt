@@ -176,7 +176,7 @@ class ScalingWorkspaceRevealAnim(
             // Match the Wallpaper depth to the rest of the content.
             depthController = (launcher as? QuickstepLauncher)?.depthController
             transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, SCALE_INTERPOLATOR)
-            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
+            depthController?.pauseBlursOnWindows(this@ScalingWorkspaceRevealAnim, true) // Blurring is handled by the scrim layer.
             depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
             depthController?.setStateWithAnimation(
                 LauncherState.NORMAL,
@@ -292,7 +292,7 @@ class ScalingWorkspaceRevealAnim(
                     Animations.setOngoingAnimation(workspace, animation = null)
                     Animations.setOngoingAnimation(hotseat, animation = null)
                     removeBlurLayer()
-                    depthController?.pauseBlursOnWindows(false)
+                    depthController?.pauseBlursOnWindows(this@ScalingWorkspaceRevealAnim, false)
                 }
             )
         )

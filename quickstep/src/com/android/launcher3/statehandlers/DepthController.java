@@ -112,9 +112,7 @@ public class DepthController extends BaseDepthController implements StateHandler
      * Cleans up after this controller so it can be garbage collected without leaving traces.
      */
     public void dispose() {
-        stateDepth.setValue(DEPTH_0_PERCENT);
-        widgetDepth.setValue(DEPTH_0_PERCENT);
-        folderDepth.setValue(DEPTH_0_PERCENT);
+        mLauncher.getBlurArbiter().reset();
         setActivityStarted(false);
         removeSecondaryListeners();
 
@@ -206,7 +204,10 @@ public class DepthController extends BaseDepthController implements StateHandler
         writer.println(prefix + "\tmWidgetDepth=" + widgetDepth.getValue());
         writer.println(prefix + "\tmCurrentBlur=" + mCurrentBlur);
         writer.println(prefix + "\tmInEarlyWakeUp=" + mInEarlyWakeUp);
-        writer.println(prefix + "\tmPauseBlurs=" + mPauseBlurs);
+        writer.println(prefix + "\tmPauseBlurs=" + mLauncher.getBlurArbiter().isBlursPaused());
         writer.println(prefix + "\tmWaitingOnSurfaceValidity=" + mWaitingOnSurfaceValidity);
+        for (String line : mLauncher.getBlurArbiter().dumpSources()) {
+            writer.println(prefix + "\t" + line);
+        }
     }
 }

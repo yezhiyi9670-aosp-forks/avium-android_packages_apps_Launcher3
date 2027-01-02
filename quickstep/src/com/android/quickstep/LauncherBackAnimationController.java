@@ -129,8 +129,6 @@ public class LauncherBackAnimationController {
     private boolean mOverridingStatusBarFlags;
     private int mMaxBlurRadius;
     private int mLastBlurRadius = 0;
-    /** Whether this controller paused the launcher blurs and therefore owes an unpause. */
-    private boolean mLauncherBlursPaused = false;
 
     private final ComponentCallbacks mComponentCallbacks = new ComponentCallbacks() {
         @Override
@@ -350,8 +348,7 @@ public class LauncherBackAnimationController {
                 && !mLauncher.isInState(LauncherState.ALL_APPS)) {
             Animations.cancelOngoingAnimation(mLauncher.getWorkspace());
             Animations.cancelOngoingAnimation(mLauncher.getHotseat());
-            mLauncher.getDepthController().pauseBlursOnWindows(true);
-            mLauncherBlursPaused = true;
+            mLauncher.getDepthController().pauseBlursOnWindows(this, true);
             mLauncher.getDepthController().stateDepth.setValue(
                     LauncherState.BACKGROUND_APP.getDepth(mLauncher));
             setLauncherScale(ScalingWorkspaceRevealAnim.MIN_SIZE);
@@ -557,13 +554,9 @@ public class LauncherBackAnimationController {
         if (mScrimLayer != null) {
             removeScrimLayer();
         }
-        // Release the pause iff this controller actually paused, independently of the state we
-        // ended up in. The launcher state can cross into ALL_APPS while the gesture is in flight,
-        // and re-checking that here would leave the blurs paused forever.
-        if (mLauncherBlursPaused) {
-            mLauncher.getDepthController().pauseBlursOnWindows(false);
-            mLauncherBlursPaused = false;
-        }
+        // The pause is owned by this controller and released independently of the state we
+        // ended up in. Be unconditionally idempotent: a release is harmless when we never paused.
+        mLauncher.getDepthController().pauseBlursOnWindows(this, false);
         mLastBlurRadius = 0;
     }
 

@@ -2980,7 +2980,7 @@ public abstract class AbsSwipeUpHandler<
         final QuickstepLauncher quickstepLauncher = activity instanceof QuickstepLauncher
                 ? (QuickstepLauncher) activity : null;
         if (quickstepLauncher != null) {
-            quickstepLauncher.getDepthController().pauseBlursOnWindows(true);
+            quickstepLauncher.getDepthController().pauseBlursOnWindows(this, true);
         }
 
         // When revealing the app with launcher splash screen, make the app visible
@@ -3009,7 +3009,7 @@ public abstract class AbsSwipeUpHandler<
                             splashView.setAlpha(0);
                             if (quickstepLauncher != null) {
                                 quickstepLauncher.getDepthController()
-                                        .pauseBlursOnWindows(false);
+                                        .pauseBlursOnWindows(AbsSwipeUpHandler.this, false);
                             }
                             if (mRecentsAnimationController != null) {
                                 mRecentsAnimationController.finish(

@@ -53,13 +53,14 @@ public final class AviumFolderDepthAnimator {
 
         // Content channel: animate the folder source of the shared blur arbiter.
         LauncherBlurArbiter arbiter = folderDepthController.getBlurArbiter();
-        float startBlur = arbiter.getSourceBlur(LauncherBlurArbiter.SOURCE_FOLDER);
+        float startBlur = arbiter.getContentBlurProperty(
+                LauncherBlurArbiter.CONTENT_FOLDER).getValue();
         float targetBlur = isOpening ? OPEN_FOLDER_CONTENT_BLUR : 0f;
         ValueAnimator contentBlurAnimator = ValueAnimator.ofFloat(startBlur, targetBlur);
         contentBlurAnimator.setDuration(duration);
         contentBlurAnimator.setInterpolator(interpolator);
         contentBlurAnimator.addUpdateListener(animation ->
-                arbiter.setSourceBlur(LauncherBlurArbiter.SOURCE_FOLDER,
+                arbiter.setSourceContentBlur(LauncherBlurArbiter.CONTENT_FOLDER,
                         (float) animation.getAnimatedValue()));
 
         animatorSet.play(depthAnimator).with(contentBlurAnimator);
@@ -71,7 +72,8 @@ public final class AviumFolderDepthAnimator {
             return;
         }
         folderDepthController.getFolderDepthProperty().setValue(depth);
-        folderDepthController.getBlurArbiter().setSourceBlur(LauncherBlurArbiter.SOURCE_FOLDER,
+        folderDepthController.getBlurArbiter().setSourceContentBlur(
+                LauncherBlurArbiter.CONTENT_FOLDER,
                 depth > 0f ? OPEN_FOLDER_CONTENT_BLUR : 0f);
     }
 

@@ -57,7 +57,13 @@ public class WorkspaceAnimator {
 
         float targetScale = show ? WORKSPACE_SCALE : 1f;
         float startScale = workspace.getScaleX();
+        // Both channels must start from their current value. The overlay owns its own sources in
+        // the arbiter, so starting a new transition never resets an unrelated blur that is still
+        // active (state, folder, ...) to zero.
+        float startDepth = getCurrentDepth();
         float targetDepth = show ? WALLPAPER_DEPTH : 0f;
+        float startBlur = getCurrentBlur();
+        float targetBlur = show ? BLUR_RADIUS : 0f;
 
         mAnimator = ValueAnimator.ofFloat(0f, 1f);
         ValueAnimator animator = mAnimator;
@@ -72,11 +78,8 @@ public class WorkspaceAnimator {
                 workspace.setScaleY(scale);
             }
 
-            float depth = show ? (targetDepth * fraction) : (WALLPAPER_DEPTH * (1f - fraction));
-            setWallpaperDepth(depth);
-
-            float blurRadius = show ? (BLUR_RADIUS * fraction) : (BLUR_RADIUS * (1f - fraction));
-            applyBlur(blurRadius);
+            setWallpaperDepth(startDepth + (targetDepth - startDepth) * fraction);
+            applyBlur(startBlur + (targetBlur - startBlur) * fraction);
         });
 
         mAnimator.addListener(new AnimatorListenerAdapter() {
@@ -123,20 +126,38 @@ public class WorkspaceAnimator {
         setWallpaperDepth(0f);
     }
 
-    private void setWallpaperDepth(float depth) {
+    private DepthController getDepthController() {
         if (mLauncher instanceof QuickstepLauncher) {
-            QuickstepLauncher quickstepLauncher = (QuickstepLauncher) mLauncher;
-            DepthController depthController = quickstepLauncher.getDepthController();
-            if (depthController != null) {
-                depthController.stateDepth.setValue(depth);
-            }
+            return ((QuickstepLauncher) mLauncher).getDepthController();
         }
+        return null;
+    }
+
+    private void setWallpaperDepth(float depth) {
+        DepthController depthController = getDepthController();
+        if (depthController != null) {
+            // Dedicated source: the overlay must never overwrite the state/folder depth.
+            depthController.overlayDepth.setValue(depth);
+        }
+    }
+
+    private float getCurrentDepth() {
+        DepthController depthController = getDepthController();
+        return depthController != null ? depthController.overlayDepth.getValue() : 0f;
     }
 
     private void applyBlur(float blurRadius) {
         if (mLauncher instanceof QuickstepLauncher) {
             ((QuickstepLauncher) mLauncher).getBlurArbiter()
-                    .setSourceBlur(LauncherBlurArbiter.SOURCE_OVERLAY, blurRadius);
+                    .setSourceContentBlur(LauncherBlurArbiter.CONTENT_OVERLAY, blurRadius);
         }
+    }
+
+    private float getCurrentBlur() {
+        if (mLauncher instanceof QuickstepLauncher) {
+            return ((QuickstepLauncher) mLauncher).getBlurArbiter()
+                    .getContentBlurProperty(LauncherBlurArbiter.CONTENT_OVERLAY).getValue();
+        }
+        return 0f;
     }
 }
